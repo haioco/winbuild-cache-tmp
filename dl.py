@@ -9,7 +9,7 @@ for i, p in enumerate(payloads):
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     if os.path.exists(dest) and os.path.getsize(dest) > 0:
         h = hashlib.sha256(open(dest, "rb").read()).hexdigest()
-        if not p.get("sha256") or h == p["sha256"]:
+        if not p.get("sha256") or h.lower() == p["sha256"].lower():
             print(f"[{i+1}/{len(payloads)}] cached {p['fileName']}")
             continue
     ok = False
@@ -23,7 +23,7 @@ for i, p in enumerate(payloads):
                         break
                     f.write(chunk)
             h = hashlib.sha256(open(dest + ".part", "rb").read()).hexdigest()
-            if p.get("sha256") and h != p["sha256"]:
+            if p.get("sha256") and h.lower() != p["sha256"].lower():
                 print(f"[{i+1}] sha mismatch {p['fileName']} got {h} want {p['sha256']}")
                 continue
             os.replace(dest + ".part", dest)
