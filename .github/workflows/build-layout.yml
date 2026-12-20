@@ -1,0 +1,39 @@
+name: build-vs-layout
+on:
+  push:
+    paths:
+      - ".github/workflows/build-layout.yml"
+      - "dl.py"
+      - "payloads.json"
+  workflow_dispatch:
+jobs:
+  layout:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download payloads (minimal VC.Tools + WinSDK 26100 closure)
+        run: python dl.py
+      - name: Fetch channel manifest + bootstrapper
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force vslayout | Out-Null
+          curl.exe -fL -o vslayout\ChannelManifest.json "https://download.visualstudio.microsoft.com/download/pr/818333a1-5ddd-4c7f-90ab-8c5c9d9fe944/f026598c793676fad0c8dfd413108f108123689687c6f04063d6d8119c11bcb4/VisualStudio.vsman"
+          $mLen = (Get-Item vslayout\ChannelManifest.json).Length
+          Write-Host "manifest bytes: $mLen"
+          if ($mLen -ne 17957851) { throw "unexpected manifest size $mLen" }
+          curl.exe -fL -o vslayout\vs_BuildTools.exe https://aka.ms/vs/17/release/vs_buildtools.exe
+          Write-Host "bootstrapper bytes: $((Get-Item vslayout\vs_BuildTools.exe).Length)"
+      - name: Zip layout (store)
+        shell: pwsh
+        run: |
+          & "C:\Program Files\7-Zip\7z.exe" a -tzip -mx=0 layout.zip vslayout\*
+          Write-Host "layout.zip bytes: $((Get-Item layout.zip).Length)"
+          (Get-FileHash layout.zip -Algorithm SHA256).Hash
+      - name: Upload release asset
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload v1-tmp layout.zip --repo ${{ github.repository }} --clobber
